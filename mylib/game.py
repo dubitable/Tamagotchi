@@ -182,11 +182,24 @@ class Tamagotchi(Sprite):
         super().__init__(tilegrid, 0, 0, 3)
 
     def idle(self, frame):
-        frame_count = 15
+        frame_count = 12
         if frame % frame_count > frame_count / 2:
             self.tilegrid[0] = self.GENERAL_1
         else:
             self.tilegrid[0] = self.GENERAL_2
+
+    def maracas(self, frame, value, change_score):
+        self.tilegrid[0] = self.MARACAS
+        if normalize(value) > 0.5:
+            self.tilegrid.flip_x = True
+            if self.last == 0:
+                self.last = 1
+                change_score(1)
+        else:
+            self.tilegrid.flip_x = False
+            if self.last == 1:
+                self.last = 0
+                change_score(1)
 
     def toothbrush(self, frame, value, change_score):
         if normalize(value) > 0.5:
@@ -224,7 +237,8 @@ class Game:
         self.screen = Screen()
         self.screen.erase()
 
-        self.events = ["IDLE", "TOOTHBRUSH", "BUBBLES"]
+        self.events = ["IDLE", "TOOTHBRUSH", "BUBBLES", "MARACAS", "ASU"]
+        # self.events = ["IDLE", "ASU"]
         self.event = self.events[0]
 
         self.sprite = Tamagotchi()
@@ -243,6 +257,12 @@ class Game:
         timer_area = label.Label(terminalio.FONT, text=f"{self.delay}", color=0x000000)
         self.timer_group.append(timer_area)
         self.screen.splash.append(self.timer_group)
+
+        self.fratleader = ASUFratLeader()
+        self.fratleader.group.x = 20
+        self.screen.splash.append(self.fratleader.group)
+
+        self.fratleader.group.hidden = True
 
         self.adc = analogio.AnalogIn(A2)
 
@@ -267,14 +287,21 @@ class Game:
         if self.event == "BUBBLES":
             self.sprite.bubbles(frame, self.adc.value, self.change_score)
 
+        if self.event == "MARACAS":
+            self.sprite.maracas(frame, self.adc.value, self.change_score)
+
         if self.event == "ASU":
-            fratleader = ASUFratLeader()
-            fratleader.group.x = 0
-            self.screen.splash.append(fratleader.group)
+            if self.fratleader.group.hidden:
+                self.fratleader.group.hidden = False
 
     def change_event(self):
-        others = [event for event in self.events if event != self.event]
-        self.event = random.choice(others)
+        self.fratleader.group.hidden = True
+        self.sprite.tilegrid.flip_x = False
+        if self.event == "IDLE":
+            others = [event for event in self.events if event != self.event]
+            self.event = random.choice(others)
+        else:
+            self.event = "IDLE"
 
         if self.event == "IDLE":
             self.delay = 50
